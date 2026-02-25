@@ -2,6 +2,7 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { ClipboardList, RefreshCw, Loader2, AlertCircle, Inbox } from 'lucide-vue-next'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -38,6 +39,15 @@ function formatPrice(price: number) {
 
 function formatDate(d: string) {
   return new Date(d).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+function formatTime(timeStr: string): string {
+  if (!timeStr) return '-'
+  const isoMatch = timeStr.match(/T(\d{2}:\d{2})/)
+  if (isoMatch) return isoMatch[1]
+  const parts = timeStr.split(':')
+  if (parts.length >= 2) return `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}`
+  return timeStr
 }
 
 function statusColor(status: string) {
@@ -80,53 +90,78 @@ onMounted(fetchBookings)
 
 <template>
   <div class="space-y-6">
+    <!-- Header -->
     <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold">Semua Booking (Admin)</h1>
-      <Button variant="outline" size="sm" @click="fetchBookings" :disabled="loading">
-        🔄 Refresh
+      <div>
+        <div class="flex items-center gap-2 mb-1">
+          <ClipboardList class="h-5 w-5 text-primary" />
+          <h1 class="text-2xl font-bold tracking-tight">Semua Booking</h1>
+        </div>
+        <p class="text-sm text-muted-foreground">{{ bookings.length }} total booking</p>
+      </div>
+      <Button variant="outline" size="sm" @click="fetchBookings" :disabled="loading" class="gap-2">
+        <RefreshCw class="h-4 w-4" :class="loading && 'animate-spin'" />
+        Refresh
       </Button>
     </div>
 
-    <div v-if="loading" class="text-center py-12 text-muted-foreground">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-3" />
-      Memuat booking...
+    <!-- Loading -->
+    <div v-if="loading" class="flex flex-col items-center justify-center py-20 text-muted-foreground">
+      <Loader2 class="h-8 w-8 animate-spin text-primary mb-4" />
+      <p class="text-sm">Memuat booking...</p>
     </div>
 
-    <Card v-else-if="error" class="border-destructive">
-      <CardContent class="pt-6 text-center text-destructive">{{ error }}</CardContent>
+    <!-- Error -->
+    <Card v-else-if="error" class="border-destructive/50 bg-destructive/5">
+      <CardContent class="pt-6">
+        <div class="flex items-center gap-3 text-destructive">
+          <AlertCircle class="h-5 w-5 shrink-0" />
+          <p class="text-sm">{{ error }}</p>
+        </div>
+      </CardContent>
     </Card>
 
-    <Card v-else-if="bookings.length === 0">
-      <CardContent class="pt-6 text-center text-muted-foreground">Belum ada booking.</CardContent>
+    <!-- Empty -->
+    <Card v-else-if="bookings.length === 0" class="border-dashed">
+      <CardContent class="flex flex-col items-center justify-center py-16">
+        <div class="h-14 w-14 rounded-2xl bg-muted flex items-center justify-center mb-4">
+          <Inbox class="h-7 w-7 text-muted-foreground" />
+        </div>
+        <p class="font-semibold mb-1">Belum ada booking</p>
+        <p class="text-sm text-muted-foreground">Data booking akan muncul di sini</p>
+      </CardContent>
     </Card>
 
-    <div v-else class="overflow-x-auto rounded-md border">
-      <table class="w-full text-sm">
-        <thead class="bg-muted text-muted-foreground">
-          <tr>
-            <th class="text-left px-4 py-3 font-medium">ID</th>
-            <th class="text-left px-4 py-3 font-medium">Lapangan</th>
-            <th class="text-left px-4 py-3 font-medium">Tanggal</th>
-            <th class="text-left px-4 py-3 font-medium">Jam</th>
-            <th class="text-left px-4 py-3 font-medium">Durasi</th>
-            <th class="text-left px-4 py-3 font-medium">Total</th>
-            <th class="text-left px-4 py-3 font-medium">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="b in bookings" :key="b.id" class="border-t">
-            <td class="px-4 py-3 font-mono text-xs">{{ b.id.slice(0, 8) }}...</td>
-            <td class="px-4 py-3 font-medium">{{ b.field_name }}</td>
-            <td class="px-4 py-3">{{ formatDate(b.booking_date) }}</td>
-            <td class="px-4 py-3">{{ b.start_time }} - {{ b.end_time }}</td>
-            <td class="px-4 py-3">{{ b.duration_hours }}h</td>
-            <td class="px-4 py-3">{{ formatPrice(b.total_price) }}</td>
-            <td class="px-4 py-3">
-              <Badge :variant="statusColor(b.status)">{{ statusLabel(b.status) }}</Badge>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <!-- Table -->
+    <Card v-else class="overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="border-b bg-muted/50">
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">ID</th>
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Lapangan</th>
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Tanggal</th>
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Jam</th>
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Durasi</th>
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Total</th>
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="b in bookings" :key="b.id" class="border-b last:border-0 hover:bg-muted/30 transition-colors">
+              <td class="px-4 py-3.5 font-mono text-xs text-muted-foreground">{{ b.id.slice(0, 8) }}...</td>
+              <td class="px-4 py-3.5 font-medium">{{ b.field_name }}</td>
+              <td class="px-4 py-3.5">{{ formatDate(b.booking_date) }}</td>
+              <td class="px-4 py-3.5 text-muted-foreground">{{ formatTime(b.start_time) }} - {{ formatTime(b.end_time) }}</td>
+              <td class="px-4 py-3.5 text-muted-foreground">{{ b.duration_hours }}h</td>
+              <td class="px-4 py-3.5 font-semibold text-primary">{{ formatPrice(b.total_price) }}</td>
+              <td class="px-4 py-3.5">
+                <Badge :variant="statusColor(b.status)">{{ statusLabel(b.status) }}</Badge>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </Card>
   </div>
 </template>

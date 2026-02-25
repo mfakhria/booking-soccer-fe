@@ -2,6 +2,7 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { CreditCard, RefreshCw, Loader2, AlertCircle, Inbox } from 'lucide-vue-next'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -68,53 +69,78 @@ onMounted(fetchPayments)
 
 <template>
   <div class="space-y-6">
+    <!-- Header -->
     <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold">Semua Pembayaran (Admin)</h1>
-      <Button variant="outline" size="sm" @click="fetchPayments" :disabled="loading">
-        🔄 Refresh
+      <div>
+        <div class="flex items-center gap-2 mb-1">
+          <CreditCard class="h-5 w-5 text-primary" />
+          <h1 class="text-2xl font-bold tracking-tight">Semua Pembayaran</h1>
+        </div>
+        <p class="text-sm text-muted-foreground">{{ payments.length }} total pembayaran</p>
+      </div>
+      <Button variant="outline" size="sm" @click="fetchPayments" :disabled="loading" class="gap-2">
+        <RefreshCw class="h-4 w-4" :class="loading && 'animate-spin'" />
+        Refresh
       </Button>
     </div>
 
-    <div v-if="loading" class="text-center py-12 text-muted-foreground">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-3" />
-      Memuat pembayaran...
+    <!-- Loading -->
+    <div v-if="loading" class="flex flex-col items-center justify-center py-20 text-muted-foreground">
+      <Loader2 class="h-8 w-8 animate-spin text-primary mb-4" />
+      <p class="text-sm">Memuat pembayaran...</p>
     </div>
 
-    <Card v-else-if="error" class="border-destructive">
-      <CardContent class="pt-6 text-center text-destructive">{{ error }}</CardContent>
+    <!-- Error -->
+    <Card v-else-if="error" class="border-destructive/50 bg-destructive/5">
+      <CardContent class="pt-6">
+        <div class="flex items-center gap-3 text-destructive">
+          <AlertCircle class="h-5 w-5 shrink-0" />
+          <p class="text-sm">{{ error }}</p>
+        </div>
+      </CardContent>
     </Card>
 
-    <Card v-else-if="payments.length === 0">
-      <CardContent class="pt-6 text-center text-muted-foreground">Belum ada pembayaran.</CardContent>
+    <!-- Empty -->
+    <Card v-else-if="payments.length === 0" class="border-dashed">
+      <CardContent class="flex flex-col items-center justify-center py-16">
+        <div class="h-14 w-14 rounded-2xl bg-muted flex items-center justify-center mb-4">
+          <Inbox class="h-7 w-7 text-muted-foreground" />
+        </div>
+        <p class="font-semibold mb-1">Belum ada pembayaran</p>
+        <p class="text-sm text-muted-foreground">Data pembayaran akan muncul di sini</p>
+      </CardContent>
     </Card>
 
-    <div v-else class="overflow-x-auto rounded-md border">
-      <table class="w-full text-sm">
-        <thead class="bg-muted text-muted-foreground">
-          <tr>
-            <th class="text-left px-4 py-3 font-medium">Payment ID</th>
-            <th class="text-left px-4 py-3 font-medium">Booking ID</th>
-            <th class="text-left px-4 py-3 font-medium">Jumlah</th>
-            <th class="text-left px-4 py-3 font-medium">Metode</th>
-            <th class="text-left px-4 py-3 font-medium">Status</th>
-            <th class="text-left px-4 py-3 font-medium">Dibayar</th>
-            <th class="text-left px-4 py-3 font-medium">Dibuat</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="p in payments" :key="p.id" class="border-t">
-            <td class="px-4 py-3 font-mono text-xs">{{ p.id.slice(0, 8) }}...</td>
-            <td class="px-4 py-3 font-mono text-xs">{{ p.booking_id.slice(0, 8) }}...</td>
-            <td class="px-4 py-3 font-semibold">{{ formatPrice(p.amount) }}</td>
-            <td class="px-4 py-3">{{ p.payment_type || '-' }}</td>
-            <td class="px-4 py-3">
-              <Badge :variant="statusColor(p.status)">{{ p.status }}</Badge>
-            </td>
-            <td class="px-4 py-3">{{ formatDateTime(p.paid_at) }}</td>
-            <td class="px-4 py-3">{{ formatDateTime(p.created_at) }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <!-- Table -->
+    <Card v-else class="overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="border-b bg-muted/50">
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Payment ID</th>
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Booking ID</th>
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Jumlah</th>
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Metode</th>
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Status</th>
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Dibayar</th>
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Dibuat</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="p in payments" :key="p.id" class="border-b last:border-0 hover:bg-muted/30 transition-colors">
+              <td class="px-4 py-3.5 font-mono text-xs text-muted-foreground">{{ p.id.slice(0, 8) }}...</td>
+              <td class="px-4 py-3.5 font-mono text-xs text-muted-foreground">{{ p.booking_id.slice(0, 8) }}...</td>
+              <td class="px-4 py-3.5 font-semibold text-primary">{{ formatPrice(p.amount) }}</td>
+              <td class="px-4 py-3.5">{{ p.payment_type || '-' }}</td>
+              <td class="px-4 py-3.5">
+                <Badge :variant="statusColor(p.status)">{{ p.status }}</Badge>
+              </td>
+              <td class="px-4 py-3.5 text-muted-foreground">{{ formatDateTime(p.paid_at) }}</td>
+              <td class="px-4 py-3.5 text-muted-foreground">{{ formatDateTime(p.created_at) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </Card>
   </div>
 </template>

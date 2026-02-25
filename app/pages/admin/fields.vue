@@ -2,7 +2,11 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
+import { Separator } from '@/components/ui/separator'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Plus, Loader2, AlertCircle, Pencil, Trash2, Shield } from 'lucide-vue-next'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -61,6 +65,15 @@ function formatPrice(price: number) {
   }).format(price)
 }
 
+function formatTime(timeStr: string): string {
+  if (!timeStr) return '-'
+  const isoMatch = timeStr.match(/T(\d{2}:\d{2})/)
+  if (isoMatch?.[1]) return isoMatch[1]
+  const parts = timeStr.split(':')
+  if (parts.length >= 2) return `${(parts[0] ?? '').padStart(2, '0')}:${(parts[1] ?? '').padStart(2, '0')}`
+  return timeStr
+}
+
 async function fetchFields() {
   loading.value = true
   error.value = ''
@@ -97,8 +110,8 @@ function openEdit(f: Field) {
   form.address = f.address
   form.price_per_hour = f.price_per_hour
   form.facilities = (f.facilities || []).join(', ')
-  form.open_time = f.open_time
-  form.close_time = f.close_time
+  form.open_time = formatTime(f.open_time)
+  form.close_time = formatTime(f.close_time)
   form.is_active = f.is_active
   saveError.value = ''
   showModal.value = true
@@ -171,143 +184,169 @@ onMounted(fetchFields)
 
 <template>
   <div class="space-y-6">
+    <!-- Header -->
     <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold">Kelola Lapangan</h1>
-      <Button @click="openCreate">+ Tambah Lapangan</Button>
+      <div>
+        <div class="flex items-center gap-2 mb-1">
+          <Shield class="h-5 w-5 text-primary" />
+          <h1 class="text-2xl font-bold tracking-tight">Kelola Lapangan</h1>
+        </div>
+        <p class="text-sm text-muted-foreground">Tambah, edit, atau hapus data lapangan</p>
+      </div>
+      <Button @click="openCreate" class="gap-2">
+        <Plus class="h-4 w-4" />
+        Tambah Lapangan
+      </Button>
     </div>
 
     <!-- Loading -->
-    <div v-if="loading" class="text-center py-12 text-muted-foreground">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-3" />
-      Memuat lapangan...
+    <div v-if="loading" class="flex flex-col items-center justify-center py-20 text-muted-foreground">
+      <Loader2 class="h-8 w-8 animate-spin text-primary mb-4" />
+      <p class="text-sm">Memuat lapangan...</p>
     </div>
 
     <!-- Error -->
-    <Card v-else-if="error" class="border-destructive">
-      <CardContent class="pt-6 text-center text-destructive">{{ error }}</CardContent>
+    <Card v-else-if="error" class="border-destructive/50 bg-destructive/5">
+      <CardContent class="pt-6">
+        <div class="flex items-center gap-3 text-destructive">
+          <AlertCircle class="h-5 w-5 shrink-0" />
+          <p class="text-sm">{{ error }}</p>
+        </div>
+      </CardContent>
     </Card>
 
     <!-- Empty -->
-    <Card v-else-if="fields.length === 0">
-      <CardContent class="pt-6 text-center text-muted-foreground">
-        Belum ada lapangan. Tambahkan yang pertama!
+    <Card v-else-if="fields.length === 0" class="border-dashed">
+      <CardContent class="flex flex-col items-center justify-center py-16">
+        <div class="h-14 w-14 rounded-2xl bg-muted flex items-center justify-center mb-4">
+          <Plus class="h-7 w-7 text-muted-foreground" />
+        </div>
+        <p class="font-semibold mb-1">Belum ada lapangan</p>
+        <p class="text-sm text-muted-foreground mb-4">Tambahkan lapangan pertama untuk memulai</p>
+        <Button @click="openCreate" class="gap-2">
+          <Plus class="h-4 w-4" />
+          Tambah Lapangan
+        </Button>
       </CardContent>
     </Card>
 
     <!-- Table -->
-    <div v-else class="overflow-x-auto rounded-md border">
-      <table class="w-full text-sm">
-        <thead class="bg-muted text-muted-foreground">
-          <tr>
-            <th class="text-left px-4 py-3 font-medium">Nama</th>
-            <th class="text-left px-4 py-3 font-medium">Lokasi</th>
-            <th class="text-left px-4 py-3 font-medium">Harga/Jam</th>
-            <th class="text-left px-4 py-3 font-medium">Jam Buka</th>
-            <th class="text-left px-4 py-3 font-medium">Status</th>
-            <th class="text-right px-4 py-3 font-medium">Aksi</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="f in fields" :key="f.id" class="border-t">
-            <td class="px-4 py-3 font-medium">{{ f.name }}</td>
-            <td class="px-4 py-3 text-muted-foreground">{{ f.location }}</td>
-            <td class="px-4 py-3">{{ formatPrice(f.price_per_hour) }}</td>
-            <td class="px-4 py-3">{{ f.open_time }} - {{ f.close_time }}</td>
-            <td class="px-4 py-3">
-              <Badge :variant="f.is_active ? 'default' : 'secondary'">
-                {{ f.is_active ? 'Aktif' : 'Nonaktif' }}
-              </Badge>
-            </td>
-            <td class="px-4 py-3 text-right">
-              <div class="flex justify-end gap-2">
-                <Button size="sm" variant="outline" @click="openEdit(f)">Edit</Button>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  :disabled="deleting === f.id"
-                  @click="deleteField(f.id)"
-                >
-                  {{ deleting === f.id ? '...' : 'Hapus' }}
-                </Button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <!-- Modal Overlay -->
-    <Teleport to="body">
-      <div
-        v-if="showModal"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-        @click.self="showModal = false"
-      >
-        <Card class="w-full max-w-lg max-h-[90vh] overflow-y-auto">
-          <CardHeader>
-            <CardTitle>{{ editingField ? 'Edit Lapangan' : 'Tambah Lapangan' }}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form class="space-y-4" @submit.prevent="saveField">
-              <div class="space-y-2">
-                <label class="text-sm font-medium">Nama *</label>
-                <Input v-model="form.name" placeholder="Nama lapangan" required />
-              </div>
-              <div class="space-y-2">
-                <label class="text-sm font-medium">Deskripsi *</label>
-                <textarea
-                  v-model="form.description"
-                  class="w-full px-3 py-2 border rounded-md text-sm bg-background resize-none"
-                  rows="3"
-                  placeholder="Deskripsi lapangan"
-                  required
-                />
-              </div>
-              <div class="grid grid-cols-2 gap-4">
-                <div class="space-y-2">
-                  <label class="text-sm font-medium">Lokasi *</label>
-                  <Input v-model="form.location" placeholder="Kota / Area" required />
+    <Card v-else class="overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="border-b bg-muted/50">
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Nama</th>
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Lokasi</th>
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Harga/Jam</th>
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Jam Buka</th>
+              <th class="text-left px-4 py-3.5 font-medium text-muted-foreground">Status</th>
+              <th class="text-right px-4 py-3.5 font-medium text-muted-foreground">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="f in fields" :key="f.id" class="border-b last:border-0 hover:bg-muted/30 transition-colors">
+              <td class="px-4 py-3.5 font-medium">{{ f.name }}</td>
+              <td class="px-4 py-3.5 text-muted-foreground">{{ f.location }}</td>
+              <td class="px-4 py-3.5 font-semibold text-primary">{{ formatPrice(f.price_per_hour) }}</td>
+              <td class="px-4 py-3.5 text-muted-foreground">{{ formatTime(f.open_time) }} - {{ formatTime(f.close_time) }}</td>
+              <td class="px-4 py-3.5">
+                <Badge :variant="f.is_active ? 'default' : 'secondary'">
+                  {{ f.is_active ? 'Aktif' : 'Nonaktif' }}
+                </Badge>
+              </td>
+              <td class="px-4 py-3.5 text-right">
+                <div class="flex justify-end gap-2">
+                  <Button size="sm" variant="outline" @click="openEdit(f)" class="gap-1.5 h-8">
+                    <Pencil class="h-3.5 w-3.5" />
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    :disabled="deleting === f.id"
+                    @click="deleteField(f.id)"
+                    class="gap-1.5 h-8"
+                  >
+                    <Trash2 class="h-3.5 w-3.5" />
+                    {{ deleting === f.id ? '...' : 'Hapus' }}
+                  </Button>
                 </div>
-                <div class="space-y-2">
-                  <label class="text-sm font-medium">Alamat *</label>
-                  <Input v-model="form.address" placeholder="Alamat lengkap" required />
-                </div>
-              </div>
-              <div class="grid grid-cols-3 gap-4">
-                <div class="space-y-2">
-                  <label class="text-sm font-medium">Harga/Jam *</label>
-                  <Input v-model.number="form.price_per_hour" type="number" min="0" required />
-                </div>
-                <div class="space-y-2">
-                  <label class="text-sm font-medium">Buka *</label>
-                  <Input v-model="form.open_time" type="time" required />
-                </div>
-                <div class="space-y-2">
-                  <label class="text-sm font-medium">Tutup *</label>
-                  <Input v-model="form.close_time" type="time" required />
-                </div>
-              </div>
-              <div class="space-y-2">
-                <label class="text-sm font-medium">Fasilitas</label>
-                <Input v-model="form.facilities" placeholder="Parkir, Toilet, Kantin (pisahkan koma)" />
-              </div>
-              <div v-if="editingField" class="flex items-center gap-2">
-                <input id="is_active" v-model="form.is_active" type="checkbox" class="rounded" />
-                <label for="is_active" class="text-sm">Aktif</label>
-              </div>
-
-              <p v-if="saveError" class="text-sm text-destructive">{{ saveError }}</p>
-
-              <div class="flex justify-end gap-2">
-                <Button type="button" variant="outline" @click="showModal = false">Batal</Button>
-                <Button type="submit" :disabled="saving">
-                  {{ saving ? 'Menyimpan...' : 'Simpan' }}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-    </Teleport>
+    </Card>
+
+    <!-- Dialog Modal -->
+    <Dialog v-model:open="showModal">
+      <DialogContent class="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{{ editingField ? 'Edit Lapangan' : 'Tambah Lapangan' }}</DialogTitle>
+        </DialogHeader>
+
+        <form class="space-y-4 py-2" @submit.prevent="saveField">
+          <div class="space-y-2">
+            <Label>Nama *</Label>
+            <Input v-model="form.name" placeholder="Nama lapangan" required />
+          </div>
+          <div class="space-y-2">
+            <Label>Deskripsi *</Label>
+            <textarea
+              v-model="form.description"
+              class="flex w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
+              rows="3"
+              placeholder="Deskripsi lapangan"
+              required
+            />
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div class="space-y-2">
+              <Label>Lokasi *</Label>
+              <Input v-model="form.location" placeholder="Kota / Area" required />
+            </div>
+            <div class="space-y-2">
+              <Label>Alamat *</Label>
+              <Input v-model="form.address" placeholder="Alamat lengkap" required />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-4">
+            <div class="space-y-2">
+              <Label>Harga/Jam *</Label>
+              <Input v-model.number="form.price_per_hour" type="number" min="0" required />
+            </div>
+            <div class="space-y-2">
+              <Label>Buka *</Label>
+              <Input v-model="form.open_time" type="time" required />
+            </div>
+            <div class="space-y-2">
+              <Label>Tutup *</Label>
+              <Input v-model="form.close_time" type="time" required />
+            </div>
+          </div>
+          <div class="space-y-2">
+            <Label>Fasilitas</Label>
+            <Input v-model="form.facilities" placeholder="Parkir, Toilet, Kantin (pisahkan koma)" />
+          </div>
+          <div v-if="editingField" class="flex items-center gap-2">
+            <input id="is_active" v-model="form.is_active" type="checkbox" class="rounded border-input" />
+            <Label for="is_active" class="cursor-pointer">Aktif</Label>
+          </div>
+
+          <div v-if="saveError" class="rounded-lg bg-destructive/10 border border-destructive/20 px-4 py-3">
+            <p class="text-sm text-destructive">{{ saveError }}</p>
+          </div>
+
+          <DialogFooter class="gap-2">
+            <Button type="button" variant="outline" @click="showModal = false">Batal</Button>
+            <Button type="submit" :disabled="saving" class="gap-2">
+              <Loader2 v-if="saving" class="h-4 w-4 animate-spin" />
+              {{ saving ? 'Menyimpan...' : 'Simpan' }}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   </div>
 </template>

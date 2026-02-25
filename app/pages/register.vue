@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card'
+import { Label } from '@/components/ui/label'
+import { Card, CardContent, CardFooter } from '@/components/ui/card'
+import { User, Phone, Mail, Lock, Loader2 } from 'lucide-vue-next'
 
 definePageMeta({ layout: 'auth', middleware: 'guest' })
 
@@ -27,74 +29,105 @@ async function handleRegister() {
 </script>
 
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-background">
-    <Card class="w-full max-w-md">
-      <CardHeader class="text-center">
-        <div class="text-3xl mb-2">⚽</div>
-        <CardTitle class="text-2xl">Register</CardTitle>
-        <CardDescription>Buat akun baru Field Soccer</CardDescription>
-      </CardHeader>
+  <div class="min-h-screen flex items-center justify-center px-4">
+    <div class="w-full max-w-md space-y-6">
+      <!-- Logo -->
+      <div class="text-center space-y-2">
+        <div class="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary shadow-lg shadow-primary/25">
+          <span class="text-primary-foreground font-bold text-xl">FS</span>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight">Buat Akun Baru</h1>
+        <p class="text-muted-foreground text-sm">Daftar untuk mulai booking lapangan</p>
+      </div>
 
-      <CardContent>
-        <form @submit.prevent="handleRegister" class="space-y-4">
-          <div class="space-y-2">
-            <label class="text-sm font-medium">Nama Lengkap</label>
-            <Input
-              v-model="form.full_name"
-              type="text"
-              required
-              placeholder="Nama lengkap"
-              autocomplete="name"
-            />
-          </div>
+      <Card class="shadow-xl border-0 shadow-black/5">
+        <CardContent class="pt-6">
+          <form @submit.prevent="handleRegister" class="space-y-4">
+            <div class="space-y-2">
+              <Label for="full_name">Nama Lengkap</Label>
+              <div class="relative">
+                <User class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  id="full_name"
+                  v-model="form.full_name"
+                  type="text"
+                  required
+                  placeholder="Nama lengkap"
+                  autocomplete="name"
+                  class="pl-10"
+                />
+              </div>
+            </div>
 
-          <div class="space-y-2">
-            <label class="text-sm font-medium">No. HP</label>
-            <Input
-              v-model="form.phone"
-              type="tel"
-              required
-              placeholder="08xxxxxxxxxx"
-              autocomplete="tel"
-            />
-          </div>
+            <div class="space-y-2">
+              <Label for="phone">No. HP</Label>
+              <div class="relative">
+                <Phone class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  id="phone"
+                  v-model="form.phone"
+                  type="tel"
+                  required
+                  placeholder="08xxxxxxxxxx"
+                  autocomplete="tel"
+                  class="pl-10"
+                />
+              </div>
+            </div>
 
-          <div class="space-y-2">
-            <label class="text-sm font-medium">Email</label>
-            <Input
-              v-model="form.email"
-              type="email"
-              required
-              placeholder="email@example.com"
-              autocomplete="email"
-            />
-          </div>
+            <div class="space-y-2">
+              <Label for="email">Email</Label>
+              <div class="relative">
+                <Mail class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  id="email"
+                  v-model="form.email"
+                  type="email"
+                  required
+                  placeholder="email@example.com"
+                  autocomplete="email"
+                  class="pl-10"
+                />
+              </div>
+            </div>
 
-          <div class="space-y-2">
-            <label class="text-sm font-medium">Password</label>
-            <Input
-              v-model="form.password"
-              type="password"
-              required
-              placeholder="••••••••"
-              autocomplete="new-password"
-            />
-          </div>
+            <div class="space-y-2">
+              <Label for="password">Password</Label>
+              <div class="relative">
+                <Lock class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  id="password"
+                  v-model="form.password"
+                  type="password"
+                  required
+                  placeholder="••••••••"
+                  autocomplete="new-password"
+                  class="pl-10"
+                />
+              </div>
+            </div>
 
-          <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
+            <!-- Error -->
+            <div v-if="error" class="rounded-lg bg-destructive/10 border border-destructive/20 px-4 py-3">
+              <p class="text-sm text-destructive">{{ error }}</p>
+            </div>
 
-          <Button type="submit" :disabled="loading" class="w-full">
-            {{ loading ? 'Loading...' : 'Daftar Sekarang' }}
-          </Button>
-        </form>
-      </CardContent>
+            <Button type="submit" :disabled="loading" class="w-full h-11">
+              <Loader2 v-if="loading" class="mr-2 h-4 w-4 animate-spin" />
+              {{ loading ? 'Memproses...' : 'Daftar Sekarang' }}
+            </Button>
+          </form>
+        </CardContent>
 
-      <CardFooter class="justify-center">
-        <p class="text-sm text-muted-foreground">
-          Sudah punya akun?
-          <NuxtLink to="/login" class="text-primary font-medium hover:underline">Login</NuxtLink>
-        </p>
-      </CardFooter>
-    </Card>
+        <CardFooter class="justify-center pb-6">
+          <p class="text-sm text-muted-foreground">
+            Sudah punya akun?
+            <NuxtLink to="/login" class="text-primary font-semibold hover:underline underline-offset-4">
+              Masuk
+            </NuxtLink>
+          </p>
+        </CardFooter>
+      </Card>
+    </div>
   </div>
 </template>

@@ -2,6 +2,8 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Separator } from '@/components/ui/separator'
+import { ArrowLeft, Loader2, AlertCircle, CreditCard, XCircle, ExternalLink, Copy, CalendarDays, Clock, Timer, Banknote, FileText, CalendarClock } from 'lucide-vue-next'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -155,78 +157,176 @@ async function cancelBooking() {
   }
 }
 
+function formatTime(timeStr: string): string {
+  if (!timeStr) return '-'
+  const isoMatch = timeStr.match(/T(\d{2}:\d{2})/)
+  if (isoMatch) return isoMatch[1]
+  const parts = timeStr.split(':')
+  if (parts.length >= 2) return `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}`
+  return timeStr
+}
+
+function openPaymentUrl(url: string) {
+  window.location.href = url
+}
+
+const pollingStatus = ref(false)
+
+async function pollPaymentStatus(maxAttempts = 10, intervalMs = 3000) {
+  pollingStatus.value = true
+  let attempts = 0
+  const poll = async () => {
+    attempts++
+    await Promise.all([fetchBooking(), fetchPayment()])
+    const isDone = payment.value?.status && payment.value.status !== 'pending'
+    if (!isDone && attempts < maxAttempts) {
+      setTimeout(poll, intervalMs)
+    } else {
+      pollingStatus.value = false
+      // Clean up Midtrans query params from URL
+      const url = new URL(window.location.href)
+      url.searchParams.delete('order_id')
+      url.searchParams.delete('status_code')
+      url.searchParams.delete('transaction_status')
+      window.history.replaceState({}, '', url.toString())
+    }
+  }
+  await poll()
+}
+
 onMounted(async () => {
   await Promise.all([fetchBooking(), fetchPayment()])
   loading.value = false
+
+  // Detect redirect back from Midtrans payment gateway
+  const query = new URLSearchParams(window.location.search)
+  if (query.has('transaction_status') || query.has('order_id')) {
+    pollPaymentStatus()
+  }
 })
 </script>
 
 <template>
   <div class="space-y-6">
-    <Button variant="ghost" size="sm" @click="router.push('/bookings')">
-      ← Kembali ke Booking
+    <Button variant="ghost" size="sm" @click="router.push('/bookings')" class="text-muted-foreground hover:text-foreground -ml-2">
+      <ArrowLeft class="mr-2 h-4 w-4" />
+      Kembali ke Booking
     </Button>
 
     <!-- Loading -->
-    <div v-if="loading" class="text-center py-12 text-muted-foreground">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-3" />
-      Memuat detail booking...
+    <div v-if="loading" class="flex flex-col items-center justify-center py-20 text-muted-foreground">
+      <Loader2 class="h-8 w-8 animate-spin text-primary mb-4" />
+      <p class="text-sm">Memuat detail booking...</p>
     </div>
 
     <!-- Error -->
-    <Card v-else-if="error" class="border-destructive">
+    <Card v-else-if="error" class="border-destructive/50 bg-destructive/5">
       <CardContent class="pt-6 text-center">
+        <AlertCircle class="h-10 w-10 text-destructive mx-auto mb-3" />
         <p class="text-destructive mb-4">{{ error }}</p>
-        <Button variant="outline" @click="router.push('/bookings')">Kembali</Button>
+        <Button variant="outline" @click="router.push('/bookings')">
+          <ArrowLeft class="mr-2 h-4 w-4" />
+          Kembali
+        </Button>
       </CardContent>
     </Card>
 
     <!-- Detail -->
     <div v-else-if="booking" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- Booking Info -->
-      <Card>
+      <Card class="overflow-hidden">
+        <div
+          class="h-1.5"
+          :class="{
+            'bg-yellow-500': booking.status === 'pending',
+            'bg-primary': booking.status === 'confirmed' || booking.status === 'completed',
+            'bg-destructive': booking.status === 'cancelled',
+            'bg-muted-foreground': booking.status === 'expired',
+          }"
+        />
         <CardHeader>
           <div class="flex items-center justify-between">
-            <CardTitle>Detail Booking</CardTitle>
+            <CardTitle class="flex items-center gap-2">
+              <FileText class="h-5 w-5 text-primary" />
+              Detail Booking
+            </CardTitle>
             <Badge :variant="statusColor(booking.status)">{{ statusLabel(booking.status) }}</Badge>
           </div>
         </CardHeader>
-        <CardContent class="space-y-3">
-          <div class="grid grid-cols-2 gap-y-3 text-sm">
-            <span class="text-muted-foreground">Booking ID</span>
-            <span class="font-mono text-xs break-all">{{ booking.id }}</span>
+        <CardContent class="space-y-4">
+          <div class="grid gap-4">
+            <div class="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+              <div class="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                <Copy class="h-4 w-4 text-primary" />
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs text-muted-foreground">Booking ID</p>
+                <p class="text-sm font-mono break-all">{{ booking.id }}</p>
+              </div>
+            </div>
 
-            <span class="text-muted-foreground">Lapangan</span>
-            <span class="font-medium">{{ booking.field_name }}</span>
+            <Separator />
 
-            <span class="text-muted-foreground">Tanggal</span>
-            <span>{{ formatDate(booking.booking_date) }}</span>
+            <div class="grid grid-cols-2 gap-4">
+              <div class="flex items-start gap-3">
+                <CalendarDays class="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                <div>
+                  <p class="text-xs text-muted-foreground">Lapangan</p>
+                  <p class="text-sm font-medium">{{ booking.field_name }}</p>
+                </div>
+              </div>
+              <div class="flex items-start gap-3">
+                <CalendarDays class="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                <div>
+                  <p class="text-xs text-muted-foreground">Tanggal</p>
+                  <p class="text-sm font-medium">{{ formatDate(booking.booking_date) }}</p>
+                </div>
+              </div>
+              <div class="flex items-start gap-3">
+                <Clock class="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                <div>
+                  <p class="text-xs text-muted-foreground">Jam</p>
+                  <p class="text-sm font-medium">{{ formatTime(booking.start_time) }} - {{ formatTime(booking.end_time) }}</p>
+                </div>
+              </div>
+              <div class="flex items-start gap-3">
+                <Timer class="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                <div>
+                  <p class="text-xs text-muted-foreground">Durasi</p>
+                  <p class="text-sm font-medium">{{ booking.duration_hours }} jam</p>
+                </div>
+              </div>
+            </div>
 
-            <span class="text-muted-foreground">Jam</span>
-            <span>{{ booking.start_time }} - {{ booking.end_time }}</span>
+            <Separator />
 
-            <span class="text-muted-foreground">Durasi</span>
-            <span>{{ booking.duration_hours }} jam</span>
+            <div class="flex items-center justify-between p-3 rounded-lg bg-primary/5 border border-primary/10">
+              <span class="text-sm font-medium">Total Pembayaran</span>
+              <span class="text-lg font-bold text-primary">{{ formatPrice(booking.total_price) }}</span>
+            </div>
 
-            <span class="text-muted-foreground">Total</span>
-            <span class="font-semibold text-primary">{{ formatPrice(booking.total_price) }}</span>
-
-            <span class="text-muted-foreground">Dibuat</span>
-            <span>{{ formatDateTime(booking.created_at) }}</span>
-
-            <span class="text-muted-foreground">Kedaluwarsa</span>
-            <span>{{ formatDateTime(booking.expires_at) }}</span>
+            <div class="grid grid-cols-2 gap-3 text-sm">
+              <div>
+                <p class="text-xs text-muted-foreground">Dibuat</p>
+                <p>{{ formatDateTime(booking.created_at) }}</p>
+              </div>
+              <div>
+                <p class="text-xs text-muted-foreground">Kedaluwarsa</p>
+                <p>{{ formatDateTime(booking.expires_at) }}</p>
+              </div>
+            </div>
           </div>
 
           <!-- Actions -->
-          <div class="flex gap-2 pt-4">
+          <div v-if="booking.status === 'pending' || booking.status === 'confirmed'" class="pt-2">
             <Button
-              v-if="(booking.status === 'pending' || booking.status === 'confirmed')"
               variant="destructive"
               size="sm"
               :disabled="cancellingId"
               @click="cancelBooking"
+              class="gap-2"
             >
+              <XCircle class="h-4 w-4" />
               {{ cancellingId ? 'Membatalkan...' : 'Batalkan Booking' }}
             </Button>
           </div>
@@ -234,57 +334,97 @@ onMounted(async () => {
       </Card>
 
       <!-- Payment Info -->
-      <Card>
+      <Card class="overflow-hidden">
+        <div class="h-1.5 bg-linear-to-r from-blue-500 to-blue-400" />
         <CardHeader>
-          <CardTitle>Pembayaran</CardTitle>
+          <CardTitle class="flex items-center gap-2">
+            <CreditCard class="h-5 w-5 text-primary" />
+            Pembayaran
+          </CardTitle>
         </CardHeader>
         <CardContent class="space-y-4">
+          <!-- Polling indicator after Midtrans redirect -->
+          <div v-if="pollingStatus" class="flex items-center gap-3 p-3 rounded-lg bg-blue-50 border border-blue-200 text-blue-700">
+            <Loader2 class="h-4 w-4 animate-spin shrink-0" />
+            <p class="text-sm font-medium">Memeriksa status pembayaran...</p>
+          </div>
+
           <!-- Payment exists -->
           <template v-if="payment">
-            <div class="grid grid-cols-2 gap-y-3 text-sm">
-              <span class="text-muted-foreground">Payment ID</span>
-              <span class="font-mono text-xs break-all">{{ payment.id }}</span>
+            <div class="grid gap-4">
+              <div class="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+                <div class="h-9 w-9 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0">
+                  <Copy class="h-4 w-4 text-blue-500" />
+                </div>
+                <div class="min-w-0">
+                  <p class="text-xs text-muted-foreground">Payment ID</p>
+                  <p class="text-sm font-mono break-all">{{ payment.id }}</p>
+                </div>
+              </div>
 
-              <span class="text-muted-foreground">Status</span>
-              <Badge :variant="statusColor(payment.status)">{{ statusLabel(payment.status) }}</Badge>
-
-              <span class="text-muted-foreground">Jumlah</span>
-              <span class="font-semibold">{{ formatPrice(payment.amount) }}</span>
-
-              <span class="text-muted-foreground">Metode</span>
-              <span>{{ payment.payment_type || '-' }}</span>
-
-              <span class="text-muted-foreground">Dibayar</span>
-              <span>{{ formatDateTime(payment.paid_at) }}</span>
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <p class="text-xs text-muted-foreground">Status</p>
+                  <Badge :variant="statusColor(payment.status)" class="mt-1">{{ statusLabel(payment.status) }}</Badge>
+                </div>
+                <div>
+                  <p class="text-xs text-muted-foreground">Jumlah</p>
+                  <p class="text-sm font-semibold mt-1">{{ formatPrice(payment.amount) }}</p>
+                </div>
+                <div>
+                  <p class="text-xs text-muted-foreground">Metode</p>
+                  <p class="text-sm mt-1">{{ payment.payment_type || '-' }}</p>
+                </div>
+                <div>
+                  <p class="text-xs text-muted-foreground">Dibayar</p>
+                  <p class="text-sm mt-1">{{ formatDateTime(payment.paid_at) }}</p>
+                </div>
+              </div>
             </div>
 
             <!-- Pay via Midtrans -->
             <Button
               v-if="payment.status === 'pending' && payment.snap_redirect_url"
-              class="w-full"
-              @click="window.location.href = payment.snap_redirect_url"
+              class="w-full h-11 gap-2"
+              @click="openPaymentUrl(payment.snap_redirect_url)"
             >
+              <ExternalLink class="h-4 w-4" />
               Bayar Sekarang via Midtrans
             </Button>
           </template>
 
           <!-- No payment yet -->
           <template v-else-if="booking.status === 'pending'">
-            <p class="text-sm text-muted-foreground">
-              Belum ada pembayaran. Buat pembayaran untuk melanjutkan.
-            </p>
-            <p v-if="paymentError" class="text-sm text-destructive">{{ paymentError }}</p>
+            <div class="flex flex-col items-center gap-4 py-6">
+              <div class="h-14 w-14 rounded-2xl bg-muted flex items-center justify-center">
+                <CreditCard class="h-7 w-7 text-muted-foreground" />
+              </div>
+              <div class="text-center">
+                <p class="font-medium mb-1">Belum Ada Pembayaran</p>
+                <p class="text-sm text-muted-foreground">Buat pembayaran untuk melanjutkan booking</p>
+              </div>
+            </div>
+            <div v-if="paymentError" class="rounded-lg bg-destructive/10 border border-destructive/20 px-4 py-3">
+              <p class="text-sm text-destructive">{{ paymentError }}</p>
+            </div>
             <Button
-              class="w-full"
+              class="w-full h-11 gap-2"
               :disabled="paymentLoading"
               @click="createPayment"
             >
-              {{ paymentLoading ? 'Memproses...' : '💳 Buat Pembayaran' }}
+              <Loader2 v-if="paymentLoading" class="h-4 w-4 animate-spin" />
+              <CreditCard v-else class="h-4 w-4" />
+              {{ paymentLoading ? 'Memproses...' : 'Buat Pembayaran' }}
             </Button>
           </template>
 
           <template v-else>
-            <p class="text-sm text-muted-foreground">Tidak ada data pembayaran.</p>
+            <div class="flex flex-col items-center gap-3 py-6">
+              <div class="h-14 w-14 rounded-2xl bg-muted flex items-center justify-center">
+                <CreditCard class="h-7 w-7 text-muted-foreground/50" />
+              </div>
+              <p class="text-sm text-muted-foreground">Tidak ada data pembayaran</p>
+            </div>
           </template>
         </CardContent>
       </Card>
